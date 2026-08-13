@@ -453,9 +453,13 @@ PlanningComponentResult planSingleComponent(
                             req.swath_order_type);
         }
 
-        // ── 7. 构建 Route：恢复 v9.12 的 Snake 特例与 genRoute 基线 ──
+        // ── 7. 构建 Route：Snake/custom-tsp 保持排序结果，其余走 genRoute ──
+        // custom-tsp（2026-08-13）：greedyCellOrder 的孔洞感知排序 + 2-opt
+        // 已在 swaths_by_cells 顺序中定稿，必须用顺序保持路由，避免被
+        // genRoute 内部 OR-tools 全局求解覆盖（审查发现的意图落空点）。
         f2c::types::Route route;
-        if (req.swath_order_type == "snake") {
+        if (req.swath_order_type == "snake" ||
+            req.swath_order_type == "custom-tsp") {
             route = buildSnakeRoute(swaths_by_cells, mid_hl);
         } else {
             f2c::rp::RoutePlannerBase route_planner;
@@ -501,10 +505,36 @@ PlanningComponentResult planSingleComponent(
         }
         repairRouteConnectionsOutsideCell(route, req.polygon);
 
+        // ── P0-2 (2026-08-14): 物理碰撞的端点修复与最终校验共用同一套缓冲几何 ──
+        // 此前: 端点修复用原始 polygon 严格判定(footprint 必须完整在界内,
+        // 中心点须距边界 >= footprint 外接半径 ~0.666m), 最终校验却用外扩
+        // clearance_radius 的缓冲几何(中心点在界内即可). 同一足印位姿在修复
+        // 阶段判碰撞、校验阶段判安全, 双标相差整整一个 clearance_radius,
+        // 导致 swath 端点被过度修剪 + 最终安全门过松. 统一后两侧都按
+        // "机器人中心在原始规划区内" 的语义判定.
+        f2c::types::Cell footprint_check_polygon;
+        std::vector<f2c::types::LinearRing> footprint_check_holes;
+        if (req.physical_collision_check_enabled && !cspace_constrained) {
+            const double footprint_clearance =
+                physicalFootprintClearanceRadius(req.physical_footprint);
+            footprint_check_polygon =
+                f2c::types::Cell::buffer(req.polygon, footprint_clearance);
+            footprint_check_holes.reserve(req.holes.size());
+            for (const auto& hole : req.holes) {
+                if (hole.size() < 4) continue;
+                auto shrunk = f2c::types::Cell::buffer(
+                    f2c::types::Cell(hole), -footprint_clearance);
+                if (shrunk.size() > 0) {
+                    footprint_check_holes.push_back(
+                        shrunk.getExteriorRing());
+                }
+            }
+        }
+
         if (req.physical_collision_check_enabled && !cspace_constrained) {
             const auto endpoint_repairs =
                 repairRouteSwathEndpointsForCollision(
-                    route, req.polygon, req.holes,
+                    route, footprint_check_polygon, footprint_check_holes,
                     req.physical_footprint);
             if (endpoint_repairs > 0) {
                 synchronizeRouteConnectionEndpoints(
@@ -548,15 +578,20 @@ PlanningComponentResult planSingleComponent(
             for (auto& s : states) path.addState(s);
         }
 
-        if (cspace_constrained && req.path_simplify_enabled) {
+        if (req.path_simplify_enabled) {
+            // P0-3 (2026-08-14): 原先仅在 cspace_constrained 时回退,
+            // 导致 traversability off + physical on 的配置下 RDP 简化
+            // 产生的穿洞弦线直接通过并被最终门拒绝(N12 quick_dev_test
+            // FAIL no plan 的根因). 简化后路径点已很少, 穿洞检查成本
+            // 可忽略, 因此无条件回退到未简化路径.
             const auto simplified_points = materializePath(path);
             const bool simplification_is_unsafe =
                 countCrossings(simplified_points, req.holes) > 0 ||
                 countSegmentsOutsideCell(
                     simplified_points, req.polygon) > 0;
             if (simplification_is_unsafe) {
-                // RDP 可能把绕孔洞的折线压成一条穿洞弦线；C-space
-                // 路径宁可保留原始折点，也不能牺牲碰撞安全性。
+                // RDP 可能把绕孔洞的折线压成一条穿洞弦线；宁可
+                // 保留原始折点，也不能牺牲碰撞安全性。
                 path = unsimplified_path;
             }
         }
@@ -594,25 +629,10 @@ PlanningComponentResult planSingleComponent(
                 result.out_of_planning_area_segments > 0;
         }
         if (req.physical_collision_check_enabled && !cspace_constrained) {
-            // 碰撞检查前将 polygon 向外 buffer，避免 swath 端点贴边时
-            // footprint 被误判为"超出边界"。
-            const double footprint_buffer =
-                physicalFootprintClearanceRadius(req.physical_footprint);
-            const auto buffered_polygon =
-                f2c::types::Cell::buffer(req.polygon, footprint_buffer);
-            // 孔洞也向内缩一个 buffer，避免贴洞边时被误判为"intersects obstacle"
-            std::vector<f2c::types::LinearRing> buffered_holes;
-            buffered_holes.reserve(req.holes.size());
-            for (const auto& hole : req.holes) {
-                if (hole.size() < 4) continue;
-                auto shrunk = f2c::types::Cell::buffer(
-                    f2c::types::Cell(hole), -footprint_buffer);
-                if (shrunk.size() > 0) {
-                    buffered_holes.push_back(shrunk.getExteriorRing());
-                }
-            }
+            // 复用 P0-2 的统一缓冲几何(与端点修复一致)
             result.physical_collision = checkPathFootprintCollision(
-                path, buffered_polygon, buffered_holes, req.physical_footprint);
+                path, footprint_check_polygon, footprint_check_holes,
+                req.physical_footprint);
         }
         if (result.path_has_crossings) {
             result.error_message =
