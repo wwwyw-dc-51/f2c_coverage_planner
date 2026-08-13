@@ -66,19 +66,23 @@ for NAME in "${SCENARIOS[@]}"; do
     LOG_FILE="$RESULT_DIR/${NAME}_planner.log"
 
     # 启动 planner，stderr 也重定向到 log
+    # 参数与 batch_test_v2.sh 对齐：traversability 开启后物理足迹门
+    # 走 C-space 语义，与全量批测行为一致（v10.1）。
     ros2 run yingshi_robot polygon_planner_node --ros-args \
-        -p use_planner_core:=true \
         -p robot_width:=0.75 \
         -p coverage_width:=0.90 \
         -p mid_hl_width_ratio:=0.20 \
         -p no_hl_width_ratio:=0.0 \
         -p swath_angle_optimization:=true \
         -p use_sweep_decomp:=true \
+        -p traversability_enabled:=true \
         -p eval_enable_report:=true \
         -p eval_use_grid_method:=true \
         > "$LOG_FILE" 2>&1 &
     PLANNER_PID=$!
-    sleep 1
+    # 与 batch_test_v2.sh 对齐：等 planner 订阅就绪再发消息，
+    # 避免默认 QoS 下 holes 消息在订阅建立前发布而丢失。
+    sleep 3
 
     # 用 ros2 topic echo --once 主动等路径（替代盲等）
     python3 - "$NAME" "$YAML" "$LOG_FILE" "$RESULT_DIR" << 'PYQUICK'

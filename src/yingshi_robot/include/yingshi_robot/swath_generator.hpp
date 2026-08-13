@@ -27,9 +27,6 @@ f2c::types::Swath adjustSwathEndpoints(
     double distance);
 
 // 批量调整 SwathsByCells 中所有 swaths 的端点
-f2c::types::SwathsByCells adjustSwathsEndpoints(
-    const f2c::types::SwathsByCells& swaths_by_cells,
-    double distance);
 
 // 切割横穿孔洞的 swath，避免将禁行区带入路线规划；返回被切割的原始 swath 数。
 size_t clipSwathsCrossingHoles(
@@ -38,13 +35,11 @@ size_t clipSwathsCrossingHoles(
     double min_swath_length);
 
 // 计算多边形最长边的方向角（委托给 decomposer 模块的 computeCellMainDirection）
-double computePolygonMainDirection(const f2c::types::Cell& cell);
 
 // 旋转 Cell 的所有顶点（绕原点，逆时针为正）
 f2c::types::Cell rotateCell(const f2c::types::Cell& cell, double angle);
 
 // 旋转 Swath（绕原点）
-f2c::types::Swath rotateSwath(const f2c::types::Swath& sw, double angle);
 
 // 检测斜边并返回最佳 swath 角度（用于斜边 cell 的自适应方向选择）
 // 若 cell 贴近多边形斜边界（与 sweep 方向夹角 15°~75°），则返回斜边方向

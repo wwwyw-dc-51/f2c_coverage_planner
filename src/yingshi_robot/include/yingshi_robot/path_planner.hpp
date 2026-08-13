@@ -51,12 +51,6 @@ std::vector<f2c::types::PathState> simplifyPathRDP(
     double epsilon,
     double turn_angle_threshold);
 
-// 简化路径并返回简化后的 Path 对象（不保留 PathState 类型信息）
-f2c::types::Path simplifyPath(
-    const f2c::types::Path& path,
-    double epsilon,
-    double turn_angle_threshold);
-
 // v9.12 Cell 排序：保留 F2C 原生排序，在四种合法入口变体中优化
 // 连接代价；有孔洞时以极角 Cell 顺序为安全骨架并做全链动态规划，
 // 无孔洞时联合选择最近 Cell 与入口变体。

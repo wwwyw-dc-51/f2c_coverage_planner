@@ -797,19 +797,5 @@ std::vector<double> extractEdgeAngles(
 // ========== 提取分解角度候选（边缘垂直方向）==========
 // 定理（Huang 2001）：最优 Boustrophedon 分解方向一定垂直于多边形某条边
 // 即分解 sweep line 方向 = 边缘方向 + 90°
-std::vector<double> extractDecompositionAngles(
-    const f2c::types::Cell& polygon,
-    double merge_angle_threshold_deg)
-{
-    auto edge_angles = extractEdgeAngles(polygon, merge_angle_threshold_deg);
-    std::vector<double> decomp_angles;
-    for (double a : edge_angles) {
-        // 垂直方向即 +90°，归一化到 (-π, π]
-        double da = a + M_PI / 2.0;
-        if (da > M_PI) da -= 2.0 * M_PI;
-        decomp_angles.push_back(da);
-    }
-    return decomp_angles;
-}
 
 }  // namespace yingshi

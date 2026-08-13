@@ -118,7 +118,6 @@ class TestCapture(Node):
             '-p', 'traversability_enabled:=true',
             '-p', 'cspace_clearance_margin:=0.0',
             '-p', 'max_excluded_area_ratio:=0.05',
-            '-p', 'decomposition_angle:=0.0',
             '-p', 'swath_endpoint_shrink_distance:=0.03',
             '-p', 'min_swath_length:=0.5',
             '-p', 'max_diff_curv:=0.3',

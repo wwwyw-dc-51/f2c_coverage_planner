@@ -59,8 +59,5 @@ std::vector<double> extractEdgeAngles(
     double dedup_tolerance_deg = 2.0);
 
 // 从多边形边缘提取分解角度候选（边缘垂直方向，Huang 2001定理）
-std::vector<double> extractDecompositionAngles(
-    const f2c::types::Cell& polygon,
-    double merge_angle_threshold_deg = 60.0);
 
 }  // namespace yingshi

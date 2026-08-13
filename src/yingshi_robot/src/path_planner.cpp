@@ -708,19 +708,61 @@ std::vector<f2c::types::PathState> simplifyPathRDP(
 }
 
 // ========== 简化路径（返回 Path 对象）==========
-f2c::types::Path simplifyPath(
-    const f2c::types::Path& path,
-    double epsilon,
-    double turn_angle_threshold)
-{
-    auto states = simplifyPathRDP(path, epsilon, turn_angle_threshold);
-    f2c::types::Path result;
-    for (const auto& s : states) {
-        result.addState(s);
-    }
-    return result;
-}
 // v9.12 Cell 排序：保留 F2C 原生排序，只在四种合法入口变体中优化
+// custom-tsp：cell 级 2-opt 局部搜索（2026-08-13 Pro 能力测试）
+// 在既有贪心/DP 顺序上反转子段，用孔洞感知连接成本做全链改进。
+// cells 与 order 需同序（order[i] 即 cells 中新序索引的原始来源）。
+void twoOptCellOrder(
+    f2c::types::SwathsByCells& cells,
+    std::vector<size_t>& order,
+    const std::vector<f2c::types::LinearRing>& hole_rings)
+{
+    const size_t n = order.size();
+    if (n < 3) return;
+
+    auto chainCost = [&](const std::vector<size_t>& seq) {
+        double total = 0.0;
+        for (size_t i = 1; i < seq.size(); ++i) {
+            const auto& prev = cells[seq[i - 1]];
+            const auto& cur = cells[seq[i]];
+            if (prev.size() == 0 || cur.size() == 0) continue;
+            const auto& pe = prev.at(prev.size() - 1).endPoint();
+            const auto& cs = cur.at(0).startPoint();
+            double cost = std::hypot(
+                pe.getX() - cs.getX(), pe.getY() - cs.getY());
+            if (segmentCrossesHole(
+                    pe.getX(), pe.getY(), cs.getX(), cs.getY(),
+                    hole_rings, 20)) {
+                cost += 1e9;  // 穿洞连接视为不可行
+            }
+            total += cost;
+        }
+        return total;
+    };
+
+    bool improved = true;
+    while (improved) {
+        improved = false;
+        for (size_t i = 0; i + 1 < n; ++i) {
+            for (size_t j = i + 1; j < n; ++j) {
+                std::vector<size_t> cand = order;
+                std::reverse(cand.begin() + i, cand.begin() + j + 1);
+                if (chainCost(cand) + 1e-6 < chainCost(order)) {
+                    order = cand;
+                    improved = true;
+                }
+            }
+        }
+    }
+    // 按新序重建 cells，order 置恒等（与 cells 同序）
+    f2c::types::SwathsByCells reordered;
+    for (const size_t idx : order) {
+        reordered.push_back(cells[idx]);
+    }
+    cells = reordered;
+    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+}
+
 // 连接代价；有孔洞时对固定极角顺序做全链动态规划，无孔洞时做
 // Cell/入口联合贪心。
 void greedyCellOrder(
@@ -960,6 +1002,12 @@ void greedyCellOrder(
                 optimized.push_back(
                     variants[ci][selected_variants[order_pos]]);
             }
+            // custom-tsp：DP 骨架后追加 cell 级 2-opt（孔洞感知成本）
+            if (swath_order_type == "custom-tsp") {
+                std::vector<size_t> opt_order(n_cells);
+                for (size_t i = 0; i < n_cells; ++i) opt_order[i] = i;
+                twoOptCellOrder(optimized, opt_order, hole_rings);
+            }
             swaths_by_cells = optimized;
             cell_order = traversal_order;
             return;
@@ -1027,6 +1075,12 @@ void greedyCellOrder(
         result.push_back(selected_cell);
     }
 
+    // custom-tsp：联合贪心后追加 cell 级 2-opt（孔洞感知成本）
+    if (swath_order_type == "custom-tsp") {
+        std::vector<size_t> opt_order(n_cells);
+        for (size_t i = 0; i < n_cells; ++i) opt_order[i] = i;
+        twoOptCellOrder(result, opt_order, hole_rings);
+    }
     swaths_by_cells = result;
     cell_order = new_order;
 }

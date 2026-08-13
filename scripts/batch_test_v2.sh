@@ -6,6 +6,20 @@ WS="$HOME/f2c_coverage_planner"
 RESULT_DIR="${1:-$WS/test_results/batch_$(date +%m%d_%H%M)}"
 mkdir -p "$RESULT_DIR"
 
+# ── 编译新鲜度 guard(2026-08-13):二进制必须比全部源码新,拒绝旧二进制假 PASS ──
+NODE_BIN="$WS/install/yingshi_robot/lib/yingshi_robot/polygon_planner_node"
+if [ ! -x "$NODE_BIN" ]; then
+    echo "ERROR: 找不到规划节点二进制 $NODE_BIN,请先编译。" >&2
+    exit 1
+fi
+STALE_SRC=$(find "$WS/src/yingshi_robot/src" "$WS/src/yingshi_robot/include" \
+    \( -name '*.cpp' -o -name '*.hpp' \) -newer "$NODE_BIN" | head -1)
+if [ -n "$STALE_SRC" ]; then
+    echo "ERROR: 存在比二进制更新的源码: $STALE_SRC" >&2
+    echo "ERROR: 请先 colcon build 后再跑批测,禁止用旧二进制出报告。" >&2
+    exit 1
+fi
+
 set +u
 source /opt/ros/humble/setup.bash
 source "$WS/install/setup.bash"
@@ -49,7 +63,6 @@ PLANNER_PARAMS=(
     -p min_hole_area:=0.0
     -p cspace_clearance_margin:=0.0
     -p max_excluded_area_ratio:=0.05
-    -p decomposition_angle:=0.0
     -p swath_endpoint_shrink_distance:=0.03
     -p min_swath_length:=0.5
     -p max_diff_curv:=0.3

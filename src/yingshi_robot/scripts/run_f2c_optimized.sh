@@ -140,7 +140,6 @@ ros2 run yingshi_robot polygon_planner_node --ros-args \
   -p min_hole_area:=0.0 \
   -p cspace_clearance_margin:=0.0 \
   -p max_excluded_area_ratio:=0.05 \
-  -p decomposition_angle:=0.0 \
   -p swath_endpoint_shrink_distance:=0.03 \
   -p min_swath_length:=0.5 \
   -p max_diff_curv:=0.3 \

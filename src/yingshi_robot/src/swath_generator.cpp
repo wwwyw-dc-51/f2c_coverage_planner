@@ -84,6 +84,7 @@ f2c::types::Swath makeSwathSegment(
 
 }  // namespace
 
+
 // ========== Swath 长度计算 ==========
 double swathLength(const f2c::types::Swath& swath)
 {
@@ -159,33 +160,6 @@ f2c::types::Swath adjustSwathEndpoints(
     f2c::types::Swath adjusted_swath(new_path, swath.getWidth(), swath.getId(), swath.getType());
 
     return adjusted_swath;
-}
-
-// ========== 批量 Swath 端点调整 ==========
-f2c::types::SwathsByCells adjustSwathsEndpoints(
-    const f2c::types::SwathsByCells& swaths_by_cells,
-    double distance)
-{
-    if (distance == 0.0) {
-        return swaths_by_cells;
-    }
-
-    f2c::types::SwathsByCells adjusted_swaths_by_cells;
-
-    for (size_t cell_idx = 0; cell_idx < swaths_by_cells.size(); ++cell_idx) {
-        const auto& cell_swaths = swaths_by_cells.at(cell_idx);
-        f2c::types::Swaths adjusted_cell_swaths;
-
-        for (size_t swath_idx = 0; swath_idx < cell_swaths.size(); ++swath_idx) {
-            const auto& swath = cell_swaths.at(swath_idx);
-            f2c::types::Swath adjusted_swath = adjustSwathEndpoints(swath, distance);
-            adjusted_cell_swaths.push_back(adjusted_swath);
-        }
-
-        adjusted_swaths_by_cells.push_back(adjusted_cell_swaths);
-    }
-
-    return adjusted_swaths_by_cells;
 }
 
 size_t clipSwathsCrossingHoles(
@@ -284,10 +258,6 @@ size_t clipSwathsCrossingHoles(
 
 // ========== 计算多边形主方向 ==========
 // 委托给 decomposer 模块的 computeCellMainDirection（逻辑完全一致）
-double computePolygonMainDirection(const f2c::types::Cell& cell)
-{
-    return yingshi::computeCellMainDirection(cell);
-}
 
 // ========== 旋转 Cell（绕原点）==========
 f2c::types::Cell rotateCell(const f2c::types::Cell& cell, double angle)
@@ -320,19 +290,6 @@ f2c::types::Cell rotateCell(const f2c::types::Cell& cell, double angle)
 }
 
 // ========== 旋转 Swath（绕原点）==========
-f2c::types::Swath rotateSwath(const f2c::types::Swath& sw, double angle)
-{
-    double c = std::cos(angle), s = std::sin(angle);
-    double sx = sw.startPoint().getX(), sy = sw.startPoint().getY();
-    double ex = sw.endPoint().getX(), ey = sw.endPoint().getY();
-
-    f2c::types::Swath rotated(sw);
-    f2c::types::LineString new_path;
-    new_path.addPoint(f2c::types::Point(c*sx - s*sy, s*sx + c*sy));
-    new_path.addPoint(f2c::types::Point(c*ex - s*ey, s*ex + c*ey));
-    rotated.setPath(new_path);
-    return rotated;
-}
 
 // ========== 检测斜边并返回最佳 swath 角度 ==========
 // 场景：sweep 分解产生水平条带，若 cell 贴着斜边界（如 notched L 形斜边），
@@ -435,6 +392,7 @@ f2c::types::Swaths optimizeSwathAngle(
 
     return best_swaths;
 }
+
 
 // ========== 全 Cell Swath 生成 ==========
 // 从 ROS 节点 planCoveragePath 提取的纯算法函数。
