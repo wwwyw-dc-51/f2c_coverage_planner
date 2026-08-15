@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace yingshi {
@@ -226,6 +227,65 @@ f2c::types::Route buildSnakeRoute(
 }
 
 }  // namespace
+
+// Snap connection waypoints to the nearest swath line so travel overlaps already-swept area.
+void snapRouteConnectionsToSwaths(
+    f2c::types::Route& route,
+    const f2c::types::SwathsByCells& swaths_by_cells,
+    double max_snap_dist)
+{
+    const size_t connection_count = route.sizeConnections();
+    if (connection_count == 0 || max_snap_dist <= 0.0) return;
+
+    for (size_t ci = 0; ci < connection_count; ++ci) {
+        const auto& conn = route.getConnection(ci);
+        const size_t n = conn.size();
+        if (n <= 2) continue;
+
+        f2c::types::MultiPoint snapped;
+        snapped.addPoint(conn.getGeometry(0).getX(), conn.getGeometry(0).getY());
+
+        for (size_t pi = 1; pi + 1 < n; ++pi) {
+            const auto& p = conn.getGeometry(pi);
+            double best_x = p.getX();
+            double best_y = p.getY();
+            double best_dist = std::numeric_limits<double>::max();
+
+            for (const auto& cell : swaths_by_cells) {
+                for (const auto& sw : cell) {
+                    const auto& sp = sw.startPoint();
+                    const auto& ep = sw.endPoint();
+                    const double dx = ep.getX() - sp.getX();
+                    const double dy = ep.getY() - sp.getY();
+                    const double len2 = dx * dx + dy * dy;
+                    if (len2 < 1e-12) continue;
+                    double t = ((p.getX() - sp.getX()) * dx +
+                                (p.getY() - sp.getY()) * dy) / len2;
+                    t = std::max(0.0, std::min(1.0, t));
+                    const double px = sp.getX() + t * dx;
+                    const double py = sp.getY() + t * dy;
+                    const double dist = std::hypot(
+                        p.getX() - px, p.getY() - py);
+                    if (dist < best_dist) {
+                        best_dist = dist;
+                        best_x = px;
+                        best_y = py;
+                    }
+                }
+            }
+
+            if (best_dist <= max_snap_dist) {
+                snapped.addPoint(best_x, best_y);
+            } else {
+                snapped.addPoint(p.getX(), p.getY());
+            }
+        }
+
+        const auto& last = conn.getGeometry(n - 1);
+        snapped.addPoint(last.getX(), last.getY());
+        route.setConnection(ci, snapped);
+    }
+}
 
 namespace {
 
@@ -496,6 +556,10 @@ PlanningComponentResult planSingleComponent(
                     route, 2.0 * std::abs(margin));
             }
         }
+
+        // 连接段吸向 swath：减少新扫描面积
+        snapRouteConnectionsToSwaths(
+            route, swaths_by_cells, 0.5);
 
         // ── 9.5. 边界调整后最终孔洞修复 ──
         if (!req.holes.empty()) {
