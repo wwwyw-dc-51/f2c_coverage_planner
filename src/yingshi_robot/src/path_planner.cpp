@@ -27,6 +27,9 @@ void appendConnectedSwath(
 
 namespace {
 
+// 连接成本中转弯惩罚的权重：单位为弧度。
+constexpr double kTurnPenaltyWeight = 5.0;
+
 void appendSegment(
     f2c::types::Path& path,
     const f2c::types::Point& start,
@@ -754,13 +757,12 @@ void twoOptCellOrder(
             }
         }
     }
-    // 按新序重建 cells，order 置恒等（与 cells 同序）
+    // 按新序重建 cells；order 保留为“新位置 -> 旧位置”投影，不再重置为 identity。
     f2c::types::SwathsByCells reordered;
     for (const size_t idx : order) {
         reordered.push_back(cells[idx]);
     }
     cells = reordered;
-    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
 }
 
 // 连接代价；有孔洞时对固定极角顺序做全链动态规划，无孔洞时做
@@ -844,13 +846,33 @@ void greedyCellOrder(
     };
 
     const auto connectionCost = [&](double from_x, double from_y,
-                                    const f2c::types::Point& target) {
+                                    double from_dir_x, double from_dir_y,
+                                    const f2c::types::Point& target,
+                                    double target_dir_x, double target_dir_y) {
         double cost = std::hypot(
             from_x - target.getX(), from_y - target.getY());
         if (segmentCrossesHole(
                 from_x, from_y, target.getX(), target.getY(),
                 hole_rings, 20)) {
-            cost += 1e9;  // 硬约束：视穿洞连接为不可行
+            cost += 1e9;  // hard constraint: hole crossing is nearly infeasible
+        }
+        double conn_x = target.getX() - from_x;
+        double conn_y = target.getY() - from_y;
+        double conn_len = std::hypot(conn_x, conn_y);
+        if (conn_len > 1e-9) {
+            conn_x /= conn_len;
+            conn_y /= conn_len;
+            double from_len = std::hypot(from_dir_x, from_dir_y);
+            double to_len = std::hypot(target_dir_x, target_dir_y);
+            if (from_len > 1e-9 && to_len > 1e-9) {
+                double exit_turn = std::atan2(
+                    std::abs(from_dir_x * conn_y - from_dir_y * conn_x),
+                    from_dir_x * conn_x + from_dir_y * conn_y);
+                double entry_turn = std::atan2(
+                    std::abs(conn_x * target_dir_y - conn_y * target_dir_x),
+                    conn_x * target_dir_x + conn_y * target_dir_y);
+                cost += kTurnPenaltyWeight * (exit_turn + entry_turn);
+            }
         }
         return cost;
     };
@@ -861,7 +883,8 @@ void greedyCellOrder(
         f2c::types::Swaths swaths;
     };
 
-    const auto chooseVariant = [&](size_t ci, double entry_x, double entry_y) {
+    const auto chooseVariant = [&](size_t ci, double entry_x, double entry_y,
+                                   double entry_dir_x, double entry_dir_y) {
         CellChoice best;
         best.cell_index = ci;
         normalizeIds(ci);
@@ -869,8 +892,12 @@ void greedyCellOrder(
 
         for (uint32_t variant = 0; variant < 4; ++variant) {
             auto candidate = sortedVariant(ci, variant);
+            const auto& first = candidate.at(0);
             const double cost = connectionCost(
-                entry_x, entry_y, candidate.at(0).startPoint());
+                entry_x, entry_y, entry_dir_x, entry_dir_y,
+                first.startPoint(),
+                first.endPoint().getX() - first.startPoint().getX(),
+                first.endPoint().getY() - first.startPoint().getY());
             if (cost < best.cost) {
                 best.cost = cost;
                 best.swaths = std::move(candidate);
@@ -963,13 +990,19 @@ void greedyCellOrder(
                     const auto& previous =
                         variants[previous_ci][previous_variant];
                     if (previous.size() == 0) continue;
-                    const auto& previous_exit =
-                        previous.at(previous.size() - 1).endPoint();
+                    const auto& previous_last =
+                        previous.at(previous.size() - 1);
+                    const auto& previous_exit = previous_last.endPoint();
+                    const auto& current_first = current.at(0);
                     const double candidate_cost =
                         costs[order_pos - 1][previous_variant] +
                         connectionCost(
                             previous_exit.getX(), previous_exit.getY(),
-                            current.at(0).startPoint());
+                            previous_last.endPoint().getX() - previous_last.startPoint().getX(),
+                            previous_last.endPoint().getY() - previous_last.startPoint().getY(),
+                            current_first.startPoint(),
+                            current_first.endPoint().getX() - current_first.startPoint().getX(),
+                            current_first.endPoint().getY() - current_first.startPoint().getY());
                     if (candidate_cost < costs[order_pos][current_variant]) {
                         costs[order_pos][current_variant] = candidate_cost;
                         parents[order_pos][current_variant] =
@@ -1007,9 +1040,16 @@ void greedyCellOrder(
                 std::vector<size_t> opt_order(n_cells);
                 for (size_t i = 0; i < n_cells; ++i) opt_order[i] = i;
                 twoOptCellOrder(optimized, opt_order, hole_rings);
+                std::vector<size_t> reordered_cell_order;
+                reordered_cell_order.reserve(n_cells);
+                for (const size_t pos : opt_order) {
+                    reordered_cell_order.push_back(traversal_order[pos]);
+                }
+                cell_order = std::move(reordered_cell_order);
+            } else {
+                cell_order = traversal_order;
             }
             swaths_by_cells = optimized;
-            cell_order = traversal_order;
             return;
         }
     }
@@ -1024,7 +1064,8 @@ void greedyCellOrder(
     result.push_back(swaths_by_cells[0]);
     new_order.push_back(0);
 
-    double cur_x, cur_y;
+    double cur_x = 0.0, cur_y = 0.0;
+    double cur_dx = 0.0, cur_dy = 0.0;
     {
         const auto& c0 = swaths_by_cells[0];
         if (c0.size() == 0) {
@@ -1040,6 +1081,8 @@ void greedyCellOrder(
             const auto& last_sw = c0.at(c0.size() - 1);
             cur_x = last_sw.endPoint().getX();
             cur_y = last_sw.endPoint().getY();
+            cur_dx = last_sw.endPoint().getX() - last_sw.startPoint().getX();
+            cur_dy = last_sw.endPoint().getY() - last_sw.startPoint().getY();
         }
     }
 
@@ -1048,11 +1091,11 @@ void greedyCellOrder(
         CellChoice choice;
         if (!hole_rings.empty()) {
             const size_t next_ci = traversal_order[order_idx++];
-            choice = chooseVariant(next_ci, cur_x, cur_y);
+            choice = chooseVariant(next_ci, cur_x, cur_y, cur_dx, cur_dy);
         } else {
             for (size_t ci = 0; ci < n_cells; ++ci) {
                 if (visited[ci]) continue;
-                auto candidate = chooseVariant(ci, cur_x, cur_y);
+                auto candidate = chooseVariant(ci, cur_x, cur_y, cur_dx, cur_dy);
                 if (candidate.cost < choice.cost) {
                     choice = std::move(candidate);
                 }
@@ -1071,6 +1114,8 @@ void greedyCellOrder(
             const auto& last_swath = selected_cell[selected_cell.size() - 1];
             cur_x = last_swath.endPoint().getX();
             cur_y = last_swath.endPoint().getY();
+            cur_dx = last_swath.endPoint().getX() - last_swath.startPoint().getX();
+            cur_dy = last_swath.endPoint().getY() - last_swath.startPoint().getY();
         }
         result.push_back(selected_cell);
     }
@@ -1080,9 +1125,16 @@ void greedyCellOrder(
         std::vector<size_t> opt_order(n_cells);
         for (size_t i = 0; i < n_cells; ++i) opt_order[i] = i;
         twoOptCellOrder(result, opt_order, hole_rings);
+        std::vector<size_t> reordered_cell_order;
+        reordered_cell_order.reserve(n_cells);
+        for (const size_t pos : opt_order) {
+            reordered_cell_order.push_back(new_order[pos]);
+        }
+        cell_order = std::move(reordered_cell_order);
+    } else {
+        cell_order = new_order;
     }
     swaths_by_cells = result;
-    cell_order = new_order;
 }
 
 }  // namespace yingshi

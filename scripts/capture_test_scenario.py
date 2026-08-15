@@ -109,7 +109,6 @@ class TestCapture(Node):
 
         planner_cmd = [
             'ros2', 'run', 'yingshi_robot', 'polygon_planner_node', '--ros-args',
-            '-p', 'use_planner_core:=true',
             '-p', 'robot_width:=0.75',
             '-p', 'coverage_width:=0.90',
             '-p', 'mid_hl_width_ratio:=0.20',
@@ -123,7 +122,6 @@ class TestCapture(Node):
             '-p', 'max_diff_curv:=0.3',
             '-p', 'path_resolution:=0.1',
             '-p', 'boundary_type:=closed',
-            '-p', 'use_optimized_planner:=true',
             '-p', 'swath_angle_optimization:=true',
             '-p', 'decomposition_enabled:=true',
             '-p', 'use_sweep_decomp:=true',

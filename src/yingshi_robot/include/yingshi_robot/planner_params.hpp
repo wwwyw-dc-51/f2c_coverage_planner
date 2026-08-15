@@ -36,7 +36,6 @@ struct PathParams {
     bool   simplify_enabled       = true;
     double simplify_tolerance     = 0.05;        // RDP 容差 (m)
     double simplify_turn_threshold = 0.15;       // 转弯角度阈值 (rad)
-    bool   ortools_exact_solve    = false;       // OR-Tools 详细日志
     double max_diff_curv          = 0.3;
     double min_turning_radius     = 0.01;
     double robot_width            = 0.75;

@@ -132,6 +132,11 @@ f2c::types::Cells rectilinearDecompose(
             xs.push_back(work_area.getExteriorRing().getGeometry(i).getX());
         }
         // 压缩为 min/max（全宽条带）
+        if (xs.empty()) {
+            f2c::types::Cells fallback;
+            fallback.addGeometry(work_area);
+            return fallback;
+        }
         auto [xmin_it, xmax_it] = std::minmax_element(xs.begin(), xs.end());
         double x_min = *xmin_it, x_max = *xmax_it;
         xs.clear();

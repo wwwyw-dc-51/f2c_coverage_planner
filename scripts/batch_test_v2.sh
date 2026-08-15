@@ -54,7 +54,6 @@ declare -A SCENARIOS=(
 )
 
 PLANNER_PARAMS=(
-    -p use_planner_core:=true
     -p traversability_enabled:=true
     -p robot_width:=0.75
     -p coverage_width:=0.90
@@ -68,7 +67,6 @@ PLANNER_PARAMS=(
     -p max_diff_curv:=0.3
     -p path_resolution:=0.1
     -p boundary_type:=closed
-    -p use_optimized_planner:=true
     -p swath_angle_optimization:=true
     -p decomposition_enabled:=true
     -p filter_tiny_cells:=true

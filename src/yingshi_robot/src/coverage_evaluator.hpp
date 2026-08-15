@@ -433,6 +433,10 @@ inline std::pair<double, double> computeCurvature(const f2c::types::Path& path) 
     double max_curv = 0.0;
     int count = 0;
 
+    if (path.size() < 2) {
+        return {sum_curv, max_curv};
+    }
+
     for (size_t i = 1; i < path.size() - 1; ++i) {
         // 跳过 TURN 段（direct 模式原地转、dubins 曲线均由掉头可行性检查单独处理）
         if (path[i].type == f2c::types::PathSectionType::TURN) continue;

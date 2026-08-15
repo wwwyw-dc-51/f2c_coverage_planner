@@ -8,6 +8,20 @@ WS="$HOME/f2c_coverage_planner"
 RESULT_DIR="${WS}/test_results/quick_$(date +%m%d_%H%M)"
 mkdir -p "$RESULT_DIR"
 
+# 编译新鲜度 guard: 与 batch_test_v2.sh 对齐，拒绝用旧二进制出假报告
+NODE_BIN="$WS/install/yingshi_robot/lib/yingshi_robot/polygon_planner_node"
+if [ ! -x "$NODE_BIN" ]; then
+    echo "ERROR: 找不到规划节点二进制 $NODE_BIN，请先编译。" >&2
+    exit 1
+fi
+STALE_SRC=$(find "$WS/src/yingshi_robot/src" "$WS/src/yingshi_robot/include" \( -name '*.cpp' -o -name '*.hpp' \) -newer "$NODE_BIN" | head -1)
+if [ -n "$STALE_SRC" ]; then
+    echo "ERROR: 存在比二进制更新的源码: $STALE_SRC" >&2
+    echo "ERROR: 请先 colcon build 后再跑快速测试，禁止用旧二进制出报告。" >&2
+    exit 1
+fi
+
+
 set +u; source /opt/ros/humble/setup.bash; source "$WS/install/setup.bash"; set -u
 export LD_LIBRARY_PATH="$WS/install/fields2cover/lib:$WS/install/lib:$WS/src/Fields2Cover/third_party/ortools-src/lib:${LD_LIBRARY_PATH:-}"
 
@@ -39,6 +53,7 @@ declare -A SCENARIO_MAP=(
 )
 
 SCENARIOS=("${@:-S3 S7 N2 N4 N12}")
+SWATH_ORDER_TYPE="${SWATH_ORDER_TYPE:-boustrophedon}"
 
 cleanup_ros() {
     pkill -f "polygon_planner_node" 2>/dev/null || true
@@ -46,6 +61,7 @@ cleanup_ros() {
 }
 
 echo "⚡ Quick Dev Test: ${SCENARIOS[*]}"
+echo "   swath_order_type: $SWATH_ORDER_TYPE"
 echo "   输出: $RESULT_DIR"
 echo ""
 
@@ -75,7 +91,7 @@ for NAME in "${SCENARIOS[@]}"; do
         -p no_hl_width_ratio:=0.0 \
         -p swath_angle_optimization:=true \
         -p use_sweep_decomp:=true \
-        -p traversability_enabled:=true \
+        -p traversability_enabled:=true -p swath_order_type:="$SWATH_ORDER_TYPE" \
         -p eval_enable_report:=true \
         -p eval_use_grid_method:=true \
         > "$LOG_FILE" 2>&1 &
@@ -126,17 +142,20 @@ for hi, hole in enumerate(area.get('holes', [])):
     for p in hole:
         holes_msg.points.append(Point32(x=float(p[0]), y=float(p[1]), z=0.0))
 
-# 发布，然后主动 spin 等 plan
-holes_pub.publish(holes_msg)
-rclpy.spin_once(node, timeout_sec=0.1)
-time.sleep(0.2)
-poly_pub.publish(poly_msg)
-
-# 等 plan 出现（最多 30s）
-for _ in range(60):
-    rclpy.spin_once(node, timeout_sec=0.5)
+# 发布（带重试，避免 holes 在订阅建立前丢失）
+for attempt in range(5):
+    holes_pub.publish(holes_msg)
+    rclpy.spin_once(node, timeout_sec=0.1)
+    time.sleep(0.2)
+    poly_pub.publish(poly_msg)
+    for _ in range(20):
+        rclpy.spin_once(node, timeout_sec=0.5)
+        if plan_received:
+            break
     if plan_received:
+        print(f'  Plan received (attempt {attempt+1})')
         break
+    print(f'  Retry {attempt+1}...')
 
 if not plan_received:
     print("FAIL (no plan)")

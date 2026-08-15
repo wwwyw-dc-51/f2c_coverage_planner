@@ -26,3 +26,6 @@ src/Fields2Cover/
 # Temp files
 *.bak
 *.tmp
+
+# Local harness/evaluation artifacts
+/.review/

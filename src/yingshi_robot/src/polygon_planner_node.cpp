@@ -71,7 +71,6 @@ private:
     double path_simplify_tolerance_;   // RDP 容差 (m)
     double path_simplify_turn_threshold_; // RDP 转弯检测角度阈值 (rad)
     double swath_overlap_ratio_;       // Swath 重叠率 (0~1)，0=刚好接上，0.03=3%重叠防漏缝
-    bool ortools_exact_solve_;         // OR-Tools 求解器详细日志（genRoute show_log=true）
     bool decomposition_enabled_;       // 是否启用 Boustrophedon 分解（关=W1不分解）
     bool use_sweep_decomp_;           // ★ 扫描线分解：仅水平切分，孔洞→条带(7cells)而非网格(42cells)
     double merge_angle_threshold_;    // cell 合并角度阈值（度），默认45°
@@ -120,7 +119,6 @@ public:
         this->declare_parameter("path_simplify_tolerance", 0.05);
         this->declare_parameter("path_simplify_turn_threshold", 0.15);  // 转弯检测角度阈值 (rad)，~8.6°
         this->declare_parameter("swath_overlap_ratio", 0.03);  // Swath 重叠率 (0~1)，0.03=3%重叠
-        this->declare_parameter("ortools_exact_solve", false);  // 启用 OR-Tools 求解器详细日志输出
         this->declare_parameter("decomposition_enabled", true);  // Boustrophedon 分解开关
         this->declare_parameter("use_sweep_decomp", true);     // 扫描线分解：仅水平切孔洞顶点→全宽条带
         this->declare_parameter("merge_angle_threshold", 60.0); // cell 合并角度阈值（度）
@@ -224,7 +222,6 @@ public:
                     path_simplify_turn_threshold_);
         RCLCPP_INFO(this->get_logger(), "swath_overlap_ratio: %.1f%%",
                     swath_overlap_ratio_ * 100.0);
-        RCLCPP_INFO(this->get_logger(), "ortools_exact_solve (verbose log): %s", ortools_exact_solve_ ? "true" : "false");
         RCLCPP_INFO(this->get_logger(), "decomposition_enabled: %s", decomposition_enabled_ ? "true" : "false");
         RCLCPP_INFO(this->get_logger(), "use_sweep_decomp: %s", use_sweep_decomp_ ? "true (horizontal strips)" : "false (grid)");
         RCLCPP_INFO(this->get_logger(), "turn_planner_type: %s", turn_planner_type_.c_str());
@@ -405,7 +402,6 @@ private:
         double path_simplify_tolerance;
         double path_simplify_turn_threshold;
         double swath_overlap_ratio;
-        bool ortools_exact_solve;
         bool decomposition_enabled;
         bool use_sweep_decomp;
         double merge_angle_threshold;
@@ -446,7 +442,6 @@ private:
         config.path.simplify_tolerance = state.path_simplify_tolerance;
         config.path.simplify_turn_threshold =
             state.path_simplify_turn_threshold;
-        config.path.ortools_exact_solve = state.ortools_exact_solve;
         config.path.max_diff_curv = state.max_diff_curv;
         config.path.min_turning_radius = state.min_turning_radius;
         config.path.robot_width = state.robot_width;
@@ -553,7 +548,6 @@ private:
         state.path_simplify_turn_threshold =
             get_double("path_simplify_turn_threshold");
         state.swath_overlap_ratio = get_double("swath_overlap_ratio");
-        state.ortools_exact_solve = get_bool("ortools_exact_solve");
         state.decomposition_enabled = get_bool("decomposition_enabled");
         state.use_sweep_decomp = get_bool("use_sweep_decomp");
         state.merge_angle_threshold = get_double("merge_angle_threshold");
@@ -600,7 +594,6 @@ private:
         path_simplify_turn_threshold_ =
             state.path_simplify_turn_threshold;
         swath_overlap_ratio_ = state.swath_overlap_ratio;
-        ortools_exact_solve_ = state.ortools_exact_solve;
         decomposition_enabled_ = state.decomposition_enabled;
         use_sweep_decomp_ = state.use_sweep_decomp;
         merge_angle_threshold_ = state.merge_angle_threshold;
@@ -639,7 +632,6 @@ private:
             state.path_simplify_turn_threshold ==
                 path_simplify_turn_threshold_ &&
             state.swath_overlap_ratio == swath_overlap_ratio_ &&
-            state.ortools_exact_solve == ortools_exact_solve_ &&
             state.decomposition_enabled == decomposition_enabled_ &&
             state.use_sweep_decomp == use_sweep_decomp_ &&
             state.merge_angle_threshold == merge_angle_threshold_ &&

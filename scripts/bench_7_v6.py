@@ -37,7 +37,7 @@ PLANNER_CMD = [
     "-p", "min_hole_area:=1.0", "-p", "swath_endpoint_shrink_distance:=0.03",
     "-p", "min_swath_length:=0.5", "-p", "max_diff_curv:=0.3",
     "-p", "path_resolution:=0.1",
-    "-p", "use_optimized_planner:=true", "-p", "swath_angle_optimization:=true",
+    "-p", "swath_angle_optimization:=true",
     "-p", "decomposition_enabled:=true", "-p", "filter_tiny_cells:=true",
     "-p", "path_simplify_enabled:=true", "-p", "path_simplify_tolerance:=0.05",
     "-p", "turn_planner_type:=direct", "-p", "swath_overlap_ratio:=0.03",

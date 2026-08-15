@@ -2,7 +2,7 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>yingshi_robot</name>
-  <version>9.7.0</version>
+  <version>10.0.0</version>
   <description>ROS 2 full-coverage path planner with PlannerCore, C-space traversability analysis, RViz visualization, and batch quality gates.</description>
   <maintainer email="1901533086@qq.com">dc</maintainer>
   <license file="LICENSE">LicenseRef-Proprietary</license>
