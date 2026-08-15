@@ -9,7 +9,6 @@ namespace yingshi {
 
 // 节点运行时参数。它们不直接属于某个规划模块，但同样必须在生效前校验。
 struct PlannerRuntimeParams {
-    double decomposition_angle = 0.0;
     double mid_hl_width_ratio = 0.2;
     double no_hl_width_ratio = 0.0;
     double min_hole_area = 0.0;

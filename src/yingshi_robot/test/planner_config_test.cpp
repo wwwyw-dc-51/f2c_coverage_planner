@@ -62,8 +62,6 @@ TEST(PlannerConfig, RejectsEmptyAngleCandidate)
 TEST(PlannerConfig, RejectsInvalidRuntimeOnlyParameters)
 {
     yingshi::PlannerConfig config;
-    config.runtime.decomposition_angle =
-        std::numeric_limits<double>::quiet_NaN();
     config.runtime.mid_hl_width_ratio = -0.1;
     config.runtime.no_hl_width_ratio =
         std::numeric_limits<double>::infinity();
@@ -75,7 +73,6 @@ TEST(PlannerConfig, RejectsInvalidRuntimeOnlyParameters)
 
     const auto issues = yingshi::validatePlannerConfig(config);
 
-    EXPECT_TRUE(hasIssueFor(issues, "runtime.decomposition_angle"));
     EXPECT_TRUE(hasIssueFor(issues, "runtime.mid_hl_width_ratio"));
     EXPECT_TRUE(hasIssueFor(issues, "runtime.no_hl_width_ratio"));
     EXPECT_TRUE(hasIssueFor(issues, "runtime.min_hole_area"));

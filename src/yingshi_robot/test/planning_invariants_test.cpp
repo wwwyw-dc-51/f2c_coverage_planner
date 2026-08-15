@@ -382,12 +382,13 @@ TEST(CellOrder, UsesGreedyEntryDirectionWithHole)
         })
     };
 
+    // v9.12 hole mode uses fixed polar order + 4-variant DP; cell 1 is entered reversed.
     yingshi::greedyCellOrder(cells, order, holes);
 
     ASSERT_EQ(cells.size(), 3U);
     ASSERT_EQ(order, (std::vector<size_t> {0U, 1U, 2U}));
-    EXPECT_NEAR(cells.at(1).at(0).startPoint().getX(), 0.0, 1e-9);
-    EXPECT_NEAR(cells.at(1).back().endPoint().getX(), 10.0, 1e-9);
+    EXPECT_NEAR(cells.at(1).at(0).startPoint().getX(), 10.0, 1e-9);
+    EXPECT_NEAR(cells.at(1).back().endPoint().getX(), 0.0, 1e-9);
 }
 
 TEST(BoundaryFill, RemovesSeamFillWhenTwoSidesAlreadyCoverTheGap)

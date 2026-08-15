@@ -1,0 +1,97 @@
+diff --git a/cmake/F2CUtils.cmake b/cmake/F2CUtils.cmake
+index 7162633..5386be9 100644
+--- a/cmake/F2CUtils.cmake
++++ b/cmake/F2CUtils.cmake
+@@ -1,6 +1,8 @@
+ function(f2c_declare_dependencies)
+ 
+   include(FetchContent)
++  get_filename_component(F2C_SOURCE_DIR "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
++  set(F2C_THIRD_PARTY_DIR "${F2C_SOURCE_DIR}/third_party")
+   if(${CMAKE_VERSION} VERSION_LESS 3.14)
+     macro(FetchContent_MakeAvailable NAME)
+       FetchContent_GetProperties(${NAME})
+@@ -24,6 +26,11 @@ function(f2c_declare_dependencies)
+   elseif(USE_ORTOOLS_VENDOR)
+     find_package(ortools_vendor REQUIRED)
+   else()
++    if(EXISTS "${F2C_THIRD_PARTY_DIR}/ortools-src/lib/cmake/ortools/ortoolsConfig.cmake")
++      message(STATUS "or-tools -- Using local third_party/ortools-src")
++      list(PREPEND CMAKE_PREFIX_PATH "${F2C_THIRD_PARTY_DIR}/ortools-src")
++    endif()
++    list(PREPEND CMAKE_PREFIX_PATH "/home/yingshi/robot_ws/src/tools/or-tools")
+     find_package(ortools_vendor QUIET)
+     find_package(ortools CONFIG QUIET)
+     if(NOT ortools_FOUND)
+@@ -67,17 +74,39 @@ function(f2c_declare_dependencies)
+     endif(NOT ortools_FOUND)
+   endif()
+ 
+-  FetchContent_Declare(steering_functions FETCHCONTENT_UPDATES_DISCONNECTED
+-    GIT_REPOSITORY https://github.com/Fields2Cover/steering_functions.git
+-    GIT_TAG 13e3f5658144b3832fb1eb31a0e2f5a3cbf57db9
+-  )
+-  FetchContent_Declare(matplot FETCHCONTENT_UPDATES_DISCONNECTED
+-    GIT_REPOSITORY https://github.com/alandefreitas/matplotplusplus
+-  )
++  if(EXISTS "${F2C_THIRD_PARTY_DIR}/steering_functions-src/CMakeLists.txt")
++    message(STATUS "steering_functions -- Using local third_party/steering_functions-src")
++    FetchContent_Declare(steering_functions
++      SOURCE_DIR "${F2C_THIRD_PARTY_DIR}/steering_functions-src"
++    )
++  else()
++    FetchContent_Declare(steering_functions FETCHCONTENT_UPDATES_DISCONNECTED
++      GIT_REPOSITORY https://github.com/Fields2Cover/steering_functions.git
++      GIT_TAG 13e3f5658144b3832fb1eb31a0e2f5a3cbf57db9
++    )
++  endif()
+ 
+-  FetchContent_Declare(json FETCHCONTENT_UPDATES_DISCONNECTED
+-    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+-  )
++  if(EXISTS "${F2C_THIRD_PARTY_DIR}/matplot-src/CMakeLists.txt")
++    message(STATUS "matplot -- Using local third_party/matplot-src")
++    FetchContent_Declare(matplot
++      SOURCE_DIR "${F2C_THIRD_PARTY_DIR}/matplot-src"
++    )
++  else()
++    FetchContent_Declare(matplot FETCHCONTENT_UPDATES_DISCONNECTED
++      GIT_REPOSITORY https://github.com/alandefreitas/matplotplusplus
++    )
++  endif()
++
++  if(EXISTS "${F2C_THIRD_PARTY_DIR}/json-src/CMakeLists.txt")
++    message(STATUS "json -- Using local third_party/json-src")
++    FetchContent_Declare(json
++      SOURCE_DIR "${F2C_THIRD_PARTY_DIR}/json-src"
++    )
++  else()
++    FetchContent_Declare(json FETCHCONTENT_UPDATES_DISCONNECTED
++      URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
++    )
++  endif()
+ 
+   FetchContent_MakeAvailable(steering_functions matplot json)
+ endfunction()
+diff --git a/include/fields2cover/types.h b/include/fields2cover/types.h
+old mode 100755
+new mode 100644
+diff --git a/src/fields2cover/route_planning/route_planner_base.cpp b/src/fields2cover/route_planning/route_planner_base.cpp
+index 437254b..de87361 100644
+--- a/src/fields2cover/route_planning/route_planner_base.cpp
++++ b/src/fields2cover/route_planning/route_planner_base.cpp
+@@ -162,12 +162,12 @@ std::vector<int64_t> RoutePlannerBase::computeBestRoute(
+     ortools::DefaultRoutingSearchParameters();
+   searchParameters.set_use_full_propagation(false);
+   searchParameters.set_first_solution_strategy(
+-    ortools::FirstSolutionStrategy::AUTOMATIC);
++    ortools::FirstSolutionStrategy::PATH_CHEAPEST_ARC);
+   //  searchParameters.set_local_search_metaheuristic(
+   //   ortools::LocalSearchMetaheuristic::GUIDED_LOCAL_SEARCH);
+   searchParameters.set_local_search_metaheuristic(
+     ortools::LocalSearchMetaheuristic::AUTOMATIC);
+-  searchParameters.mutable_time_limit()->set_seconds(1);
++  searchParameters.mutable_time_limit()->set_seconds(30);  // v10.1: 1s->30s, eliminate TSP time-limit environment coupling (postmortem-20260813)
+   searchParameters.set_log_search(show_log);
+   const ortools::Assignment* solution =
+     routing.SolveWithParameters(searchParameters);

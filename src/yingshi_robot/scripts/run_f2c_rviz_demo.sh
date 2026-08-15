@@ -82,7 +82,6 @@ print(data.get('boundary_type', 'closed'))
 echo "Boundary type from YAML: ${BOUNDARY_TYPE}"
 
 ros2 run yingshi_robot polygon_planner_node --ros-args \
-  -p use_planner_core:=true \
   -p robot_width:=0.75 \
   -p min_turning_radius:=0.01 \
   -p max_diff_curv:=0.3 \
@@ -92,7 +91,6 @@ ros2 run yingshi_robot polygon_planner_node --ros-args \
   -p min_hole_area:=0.0 \
   -p cspace_clearance_margin:=0.0 \
   -p max_excluded_area_ratio:=0.05 \
-  -p decomposition_angle:=0.0 \
   -p swath_endpoint_shrink_distance:=0.03 \
   -p min_swath_length:=0.5 \
   -p boundary_type:="${BOUNDARY_TYPE}" &

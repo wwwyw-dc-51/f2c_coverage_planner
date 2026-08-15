@@ -22,7 +22,6 @@ rm -f /tmp/f2c_vis_polygon_1.json /tmp/f2c_grid_polygon_1.json "$LOG"
 
 echo '=== Starting planner ==='
 ros2 run yingshi_robot polygon_planner_node --ros-args \
-  -p use_planner_core:=true \
   -p robot_width:=0.75 \
   -p coverage_width:=0.90 \
   -p boundary_type:=closed \

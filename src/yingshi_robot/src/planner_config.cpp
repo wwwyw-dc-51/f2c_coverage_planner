@@ -194,9 +194,6 @@ std::vector<PlannerConfigIssue> validatePlannerConfig(
     requireFinite(
         issues, "path.boundary_margin", config.path.boundary_margin);
 
-    requireFinite(
-        issues, "runtime.decomposition_angle",
-        config.runtime.decomposition_angle);
     requireRange(
         issues, "runtime.mid_hl_width_ratio",
         config.runtime.mid_hl_width_ratio, 0.0,

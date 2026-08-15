@@ -73,3 +73,11 @@ TEST(CoverageScoring, ReportDescribesTheImplementedCoverageGate)
     EXPECT_NE(report.find("90%"), std::string::npos);
     EXPECT_EQ(report.find("^10"), std::string::npos);
 }
+
+TEST(CoverageScoring, EmptyPathCurvatureIsZero)
+{
+    f2c::types::Path empty_path;
+    const auto [avg_curv, max_curv] = computeCurvature(empty_path);
+    EXPECT_DOUBLE_EQ(avg_curv, 0.0);
+    EXPECT_DOUBLE_EQ(max_curv, 0.0);
+}

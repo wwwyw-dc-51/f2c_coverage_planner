@@ -61,7 +61,6 @@ FIXED_PARAMS = {
     "filter_tiny_cells": True,
     "path_simplify_enabled": True,
     "swath_overlap_ratio": 0.03,
-    "use_optimized_planner": True,
     "eval_enable_report": True,
     "eval_use_grid_method": True,
     "eval_grid_resolution": 0.05,

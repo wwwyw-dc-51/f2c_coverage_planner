@@ -31,6 +31,7 @@ inline PathSanityResult checkPathSanity(
     const std::vector<f2c::types::LinearRing>& hole_rings,
     size_t total_swaths)
 {
+    (void)path;  // kept for future PathState-based checks; current checks use flattened points
     PathSanityResult result;
 
     // 1. 空路径
