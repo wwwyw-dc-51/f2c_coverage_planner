@@ -394,6 +394,81 @@ f2c::types::Swaths optimizeSwathAngle(
 }
 
 
+// 安全版冗余 swath 去重：只删除“明显更短且被长 swath 几乎完全覆盖”的小补线。
+size_t removeRedundantParallelSwaths(
+    f2c::types::Swaths& swaths, double cov_width)
+{
+    const size_t n = swaths.size();
+    if (n < 2 || cov_width <= 0.0) return 0;
+
+    std::vector<bool> remove(n, false);
+    for (size_t i = 0; i < n; ++i) {
+        if (remove[i]) continue;
+        const auto& a = swaths.at(i);
+        const double ax1 = a.startPoint().getX();
+        const double ay1 = a.startPoint().getY();
+        const double ax2 = a.endPoint().getX();
+        const double ay2 = a.endPoint().getY();
+        const double alen = std::hypot(ax2 - ax1, ay2 - ay1);
+        if (alen < 1e-9) continue;
+        const double adx = (ax2 - ax1) / alen;
+        const double ady = (ay2 - ay1) / alen;
+
+        for (size_t j = i + 1; j < n; ++j) {
+            if (remove[j]) continue;
+            const auto& b = swaths.at(j);
+            const double bx1 = b.startPoint().getX();
+            const double by1 = b.startPoint().getY();
+            const double bx2 = b.endPoint().getX();
+            const double by2 = b.endPoint().getY();
+            const double blen = std::hypot(bx2 - bx1, by2 - by1);
+            if (blen < 1e-9) continue;
+            const double bdx = (bx2 - bx1) / blen;
+            const double bdy = (by2 - by1) / blen;
+
+            const double parallel = std::abs(adx * bdx + ady * bdy);
+            if (parallel < 0.999) continue;
+
+            const double nx = -ady;
+            const double ny = adx;
+            const double amid_x = 0.5 * (ax1 + ax2);
+            const double amid_y = 0.5 * (ay1 + ay2);
+            const double bmid_x = 0.5 * (bx1 + bx2);
+            const double bmid_y = 0.5 * (by1 + by2);
+            const double normal_dist = std::abs(
+                (bmid_x - amid_x) * nx + (bmid_y - amid_y) * ny);
+            if (normal_dist > cov_width * 0.12) continue;
+
+            const double b_start_along =
+                (bx1 - ax1) * adx + (by1 - ay1) * ady;
+            const double b_end_along =
+                (bx2 - ax1) * adx + (by2 - ay1) * ady;
+            const double overlap =
+                std::min(alen, std::max(b_start_along, b_end_along)) -
+                std::max(0.0, std::min(b_start_along, b_end_along));
+            const double shorter = std::min(alen, blen);
+            const double longer = std::max(alen, blen);
+            // 只删明显更短的那根，且覆盖度非常高
+            if (shorter < 0.7 * longer &&
+                overlap > 0.95 * shorter) {
+                remove[j] = true;
+            }
+        }
+    }
+
+    size_t removed = 0;
+    f2c::types::Swaths kept;
+    for (size_t i = 0; i < n; ++i) {
+        if (remove[i]) {
+            ++removed;
+        } else {
+            kept.push_back(swaths.at(i));
+        }
+    }
+    swaths = kept;
+    return removed;
+}
+
 // ========== 全 Cell Swath 生成 ==========
 // 从 ROS 节点 planCoveragePath 提取的纯算法函数。
 // 全局角度优化：测试所有候选角度，选总 swath 数最少的，所有 cell 用同一角度。
@@ -567,6 +642,13 @@ f2c::types::SwathsByCells generateSwathsForAllCells(
     if (no_hl.size() == 1 && swaths_by_cells.size() == 1) {
         rebalanceNarrowCellSwaths(
             swaths_by_cells.at(0), no_hl.getGeometry(0), coverage_width);
+    }
+
+    // 安全版冗余平行 swath 去重：只对小而密集的 cell 执行，避免伤害大型开放场景的覆盖。
+    for (size_t ci = 0; ci < swaths_by_cells.size(); ++ci) {
+        if (swaths_by_cells.at(ci).size() <= 8) {
+            removeRedundantParallelSwaths(swaths_by_cells.at(ci), coverage_width);
+        }
     }
 
     return swaths_by_cells;
