@@ -58,6 +58,8 @@ MERGE_ANGLE_THRESHOLD="${MERGE_ANGLE_THRESHOLD:-60.0}"
 ROBOT_WIDTH="${ROBOT_WIDTH:-0.75}"
 SWATH_OVERLAP_RATIO="${SWATH_OVERLAP_RATIO:-0.03}"
 SWATH_ENDPOINT_SHRINK="${SWATH_ENDPOINT_SHRINK:-0.03}"
+USE_SWEEP_DECOMP="${USE_SWEEP_DECOMP:-true}"
+MIN_CELL_AREA_RATIO="${MIN_CELL_AREA_RATIO:-2.0}"
 
 cleanup_ros() {
     pkill -f "polygon_planner_node" 2>/dev/null || true
@@ -70,6 +72,8 @@ echo "   merge_angle_threshold: $MERGE_ANGLE_THRESHOLD"
 echo "   robot_width: $ROBOT_WIDTH"
 echo "   swath_overlap_ratio: $SWATH_OVERLAP_RATIO"
 echo "   swath_endpoint_shrink: $SWATH_ENDPOINT_SHRINK"
+echo "   use_sweep_decomp: $USE_SWEEP_DECOMP"
+echo "   min_cell_area_ratio: $MIN_CELL_AREA_RATIO"
 echo "   输出: $RESULT_DIR"
 echo ""
 
@@ -98,7 +102,7 @@ for NAME in "${SCENARIOS[@]}"; do
         -p mid_hl_width_ratio:=0.20 \
         -p no_hl_width_ratio:=0.0 \
         -p swath_angle_optimization:=true \
-        -p use_sweep_decomp:=true \
+        -p use_sweep_decomp:="$USE_SWEEP_DECOMP" -p min_cell_area_ratio:="$MIN_CELL_AREA_RATIO" \
         -p traversability_enabled:=true -p swath_order_type:="$SWATH_ORDER_TYPE" -p merge_angle_threshold:="$MERGE_ANGLE_THRESHOLD" \
         -p eval_enable_report:=true \
         -p eval_use_grid_method:=true \
