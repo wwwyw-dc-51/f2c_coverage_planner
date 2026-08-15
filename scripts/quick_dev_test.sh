@@ -55,6 +55,8 @@ declare -A SCENARIO_MAP=(
 SCENARIOS=("${@:-S3 S7 N2 N4 N12}")
 SWATH_ORDER_TYPE="${SWATH_ORDER_TYPE:-boustrophedon}"
 MERGE_ANGLE_THRESHOLD="${MERGE_ANGLE_THRESHOLD:-60.0}"
+ROBOT_WIDTH="${ROBOT_WIDTH:-0.75}"
+SWATH_OVERLAP_RATIO="${SWATH_OVERLAP_RATIO:-0.03}"
 
 cleanup_ros() {
     pkill -f "polygon_planner_node" 2>/dev/null || true
@@ -64,6 +66,8 @@ cleanup_ros() {
 echo "⚡ Quick Dev Test: ${SCENARIOS[*]}"
 echo "   swath_order_type: $SWATH_ORDER_TYPE"
 echo "   merge_angle_threshold: $MERGE_ANGLE_THRESHOLD"
+echo "   robot_width: $ROBOT_WIDTH"
+echo "   swath_overlap_ratio: $SWATH_OVERLAP_RATIO"
 echo "   输出: $RESULT_DIR"
 echo ""
 
@@ -87,8 +91,8 @@ for NAME in "${SCENARIOS[@]}"; do
     # 参数与 batch_test_v2.sh 对齐：traversability 开启后物理足迹门
     # 走 C-space 语义，与全量批测行为一致（v10.1）。
     ros2 run yingshi_robot polygon_planner_node --ros-args \
-        -p robot_width:=0.75 \
-        -p coverage_width:=0.90 \
+        -p robot_width:="$ROBOT_WIDTH" \
+        -p coverage_width:=0.90 -p swath_overlap_ratio:="$SWATH_OVERLAP_RATIO" \
         -p mid_hl_width_ratio:=0.20 \
         -p no_hl_width_ratio:=0.0 \
         -p swath_angle_optimization:=true \
